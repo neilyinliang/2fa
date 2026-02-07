@@ -1,0 +1,17 @@
+# config.yaml
+login_password: "z54321ZZ"
+
+groups:
+  - name: "Mail"
+    keys:
+      - name: "Gmail 01"
+        secret: ""
+      - name: "Gmail 02"
+        secret: "" 
+
+  - name: "VPS"
+    keys:
+      - name: "AWS Root"
+        secret: ""
+      - name: "Oracle Root"
+        secret: ""

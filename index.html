@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2FA Dashboard</title>
+    <style>
+        :root {
+            --bg: #1a1a1a;
+            --card-bg: #2d2d2d;
+            --text: #e0e0e0;
+            --accent: #4caf50;
+            --danger: #f44336;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        /* 进度条 */
+        .timer-container {
+            width: 100%;
+            height: 4px;
+            background: #444;
+            margin-bottom: 20px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .timer-bar {
+            height: 100%;
+            background: var(--accent);
+            width: 100%;
+            transition: width 1s linear;
+        }
+
+        .timer-bar.urgent {
+            background: var(--danger);
+        }
+
+        /* 分组 */
+        .group {
+            margin-bottom: 30px;
+        }
+
+        .group-title {
+            font-size: 1.2rem;
+            color: #888;
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+        }
+
+        /* 卡片网格 */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.1s;
+            user-select: none;
+        }
+
+        .card:active {
+            transform: scale(0.98);
+        }
+
+        .card:hover {
+            background: #383838;
+        }
+
+        .key-name {
+            font-size: 0.9rem;
+            color: #aaa;
+            margin-bottom: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .key-code {
+            font-size: 2rem;
+            font-weight: bold;
+            font-family: monospace;
+            letter-spacing: 2px;
+            color: var(--accent);
+        }
+
+        .copied-tip {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 0.7rem;
+            background: var(--accent);
+            color: #000;
+            padding: 2px 6px;
+            border-radius: 4px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 600px) {
+            .key-code {
+                font-size: 1.8rem;
+            }
+        }
+
+        /* 登录页面 */
+        .login-container {
+            max-width: 400px;
+            margin: 100px auto;
+        }
+
+        .login-box {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+        }
+
+        .login-title {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 1.5rem;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            background: var(--bg);
+            border: 1px solid #444;
+            border-radius: 6px;
+            color: var(--text);
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+
+        .login-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--accent);
+            color: #000;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .login-btn:hover {
+            opacity: 0.9;
+        }
+
+        .login-btn:active {
+            transform: scale(0.98);
+        }
+
+        .error-msg {
+            color: var(--danger);
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* 退出按钮 */
+        .logout-btn {
+            background: #666;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+
+        .logout-btn:hover {
+            background: #777;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 登录页面 -->
+    <div id="loginPage" class="login-container hidden">
+        <div class="login-box">
+            <h2 class="login-title">🔐 2FA 登录</h2>
+            <input type="password" id="passwordInput" class="login-input" placeholder="请输入密码"
+                autocomplete="current-password">
+            <button onclick="handleLogin()" class="login-btn">登录</button>
+            <div id="loginError" class="error-msg"></div>
+        </div>
+    </div>
+
+    <!-- 主界面 -->
+    <div id="mainPage" class="container hidden">
+        <div class="header">
+            <h2>我的 2FA 令牌</h2>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <div id="status" style="font-size: 0.8rem; color: #666;">同步中...</div>
+                <button onclick="handleLogout()" class="logout-btn">退出</button>
+            </div>
+        </div>
+
+        <div class="timer-container">
+            <div id="progress" class="timer-bar"></div>
+        </div>
+
+        <div id="app"></div>
+    </div>
+
+    <script>
+        const app = document.getElementById('app');
+        const progressBar = document.getElementById('progress');
+        const statusDiv = document.getElementById('status');
+        const loginPage = document.getElementById('loginPage');
+        const mainPage = document.getElementById('mainPage');
+        const passwordInput = document.getElementById('passwordInput');
+        const loginError = document.getElementById('loginError');
+        let currentData = null;
+
+        // 页面切换
+        function showLoginPage() {
+            loginPage.classList.remove('hidden');
+            mainPage.classList.add('hidden');
+            passwordInput.value = '';
+            loginError.textContent = '';
+        }
+
+        function showMainPage() {
+            loginPage.classList.add('hidden');
+            mainPage.classList.remove('hidden');
+        }
+
+        // 登录处理
+        async function handleLogin() {
+            const password = passwordInput.value;
+            if (!password) {
+                loginError.textContent = '请输入密码';
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    showMainPage();
+                    initDashboard();
+                } else {
+                    loginError.textContent = data.error || '登录失败';
+                }
+            } catch (e) {
+                loginError.textContent = '网络错误';
+            }
+        }
+
+        // 登出处理
+        async function handleLogout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+            } catch (e) {
+                console.error('Logout error:', e);
+            }
+            showLoginPage();
+        }
+
+        // 回车登录
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleLogin();
+            }
+        });
+
+        // 复制功能
+        function copyToClipboard(text, element) {
+            navigator.clipboard.writeText(text).then(() => {
+                const tip = element.querySelector('.copied-tip');
+                tip.style.opacity = 1;
+                setTimeout(() => tip.style.opacity = 0, 1000);
+            });
+        }
+
+        // 渲染界面
+        function render(data) {
+            app.innerHTML = '';
+            data.groups.forEach(group => {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'group';
+
+                const title = document.createElement('div');
+                title.className = 'group-title';
+                title.textContent = group.group_name;
+                groupDiv.appendChild(title);
+
+                const grid = document.createElement('div');
+                grid.className = 'grid';
+
+                group.keys.forEach(key => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.onclick = function () { copyToClipboard(key.code, this); };
+
+                    // 格式化 Code: 123456 -> 123 456
+                    const fmtCode = key.code.slice(0, 3) + ' ' + key.code.slice(3);
+
+                    card.innerHTML = '<div class="copied-tip">已复制</div>' +
+                        '<div class="key-name">' + key.name + '</div>' +
+                        '<div class="key-code">' + fmtCode + '</div>';
+                    grid.appendChild(card);
+                });
+
+                groupDiv.appendChild(grid);
+                app.appendChild(groupDiv);
+            });
+        }
+
+        async function fetchData() {
+            try {
+                const res = await fetch('/api/codes');
+                if (res.status === 401) {
+                    // 未登录，显示登录页面
+                    showLoginPage();
+                    return;
+                }
+                const data = await res.json();
+                render(data);
+                return data;
+            } catch (e) {
+                console.error("Fetch error:", e);
+                statusDiv.textContent = "连接断开";
+                statusDiv.style.color = "red";
+            }
+        }
+
+        // 核心时间同步逻辑
+        function scheduleNextFetch() {
+            const now = new Date();
+            const ms = now.getMilliseconds();
+            const seconds = now.getSeconds();
+
+            // 计算距离下一个 :00 或 :30 的毫秒数
+            let diffSeconds = 0;
+            if (seconds < 30) {
+                diffSeconds = 30 - seconds;
+            } else {
+                diffSeconds = 60 - seconds;
+            }
+
+            // 为了防止刚好卡在边缘，我们稍微延迟 200ms 请求，确保后端时间已跨过门槛
+            const delay = (diffSeconds * 1000) - ms + 200;
+
+            statusDiv.textContent = '下次刷新: ' + Math.round(delay / 1000) + '秒后';
+
+            // 启动一次性定时器
+            setTimeout(() => {
+                fetchData().then(() => {
+                    // 请求完成后，递归调用自己，规划下一次请求
+                    scheduleNextFetch();
+                });
+            }, delay);
+        }
+
+        // 视觉进度条动画 (每秒刷新)
+        function startProgressBarLoop() {
+            setInterval(() => {
+                const now = new Date();
+                const seconds = now.getSeconds();
+                // TOTP 周期是 0-29s 和 30-59s
+                const cycleSeconds = seconds % 30;
+                const remaining = 30 - cycleSeconds;
+                const percent = (remaining / 30) * 100;
+
+                progressBar.style.width = percent + '%';
+
+                // 倒计时最后5秒变红
+                if (remaining <= 5) {
+                    progressBar.classList.add('urgent');
+                    document.querySelectorAll('.key-code').forEach(el => el.style.color = 'var(--danger)');
+                } else {
+                    progressBar.classList.remove('urgent');
+                    document.querySelectorAll('.key-code').forEach(el => el.style.color = 'var(--accent)');
+                }
+            }, 100); // 100ms 更新一次 UI 保证流畅
+        }
+
+        // 初始化仪表板
+        function initDashboard() {
+            fetchData().then(() => {
+                scheduleNextFetch();
+                startProgressBarLoop();
+            });
+        }
+
+        // 页面加载时检查登录状态
+        async function checkAuth() {
+            const res = await fetch('/api/codes');
+            if (res.ok) {
+                showMainPage();
+                initDashboard();
+            } else {
+                showLoginPage();
+            }
+        }
+
+        // 启动应用
+        checkAuth();
+
+    </script>
+</body>
+
+</html>
