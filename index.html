@@ -736,7 +736,10 @@
                 const grid = document.createElement('div');
                 grid.className = 'grid';
 
-                group.keys.forEach(key => {
+                const keysToDisplay = group.keys.length > 5
+                    ? [...group.keys].sort((a, b) => a.name.localeCompare(b.name))
+                    : group.keys;
+                keysToDisplay.forEach(key => {
                     const card = document.createElement('div');
                     card.className = 'card';
                     card.onclick = function () { copyToClipboard(key.code, this); };

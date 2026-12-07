@@ -62,6 +62,18 @@ chmod +x 2fa-linux-arm64
 
 ## 📝 配置文件
 
+### 从 otpauth 文件生成配置
+
+每行放一个 `otpauth://totp/...` 地址。工具将 YAML 输出到终端；需要保存时可用 shell 重定向：
+
+```bash
+go run ./cmd/otpauth2config <文件名> <group[,group...]> > config.yaml
+# 示例
+go run ./cmd/otpauth2config authenticator.txt Github,Google,NVIDIA > config.yaml
+```
+
+工具会从当前目录读取输入文件。输出格式可直接用于本应用；每条记录的名称取账号部分前 4 个字符。Docker 镜像内的可执行文件位于 `/root/bin/otpauth2config`。生成内容包含 TOTP secret，请妥善保管。
+
 ### 创建配置文件
 
 复制模板并编辑：

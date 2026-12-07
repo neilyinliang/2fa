@@ -15,6 +15,7 @@ COPY . .
 
 # 构建应用
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o 2fa .
+RUN mkdir -p /app/bin && CGO_ENABLED=0 GOOS=linux go build -o /app/bin/otpauth2config ./cmd/otpauth2config
 
 # 使用轻量级镜像作为运行环境
 FROM alpine:latest
@@ -30,6 +31,7 @@ WORKDIR /root/
 # 从构建阶段复制二进制文件
 COPY --from=builder /app/2fa .
 COPY --from=builder /app/index.html .
+COPY --from=builder /app/bin /root/bin
 
 # 暴露端口
 EXPOSE 8080
